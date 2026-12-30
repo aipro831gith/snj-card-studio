@@ -56,12 +56,30 @@ export function HomeTemplateLibrary({
                 style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
                 aria-label={`Open ${tpl.name}`}
               >
-                {tpl.thumbnailDataUrl ? (
+                {tpl.thumbnailDataUrl && tpl.kind !== 'BUILTIN_XRF' ? (
                   <img
                     src={tpl.thumbnailDataUrl}
                     alt={tpl.name}
                     className="h-full w-full object-cover"
                   />
+                ) : tpl.kind === 'BUILTIN_XRF' || tpl.htmlSource ? (
+                  <div className="relative h-full w-full overflow-hidden">
+                    <iframe
+                      title={`${tpl.name} preview`}
+                      sandbox="allow-scripts"
+                      src={tpl.kind === 'BUILTIN_XRF' ? './templates/snj_default_xrf_studio.html' : undefined}
+                      srcDoc={
+                        tpl.kind === 'BUILTIN_XRF'
+                          ? undefined
+                          : tpl.kind === 'IMPORTED_SVG'
+                            ? `<!doctype html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#FAF8F4;">${tpl.htmlSource ?? ''}</body></html>`
+                            : tpl.htmlSource ?? ''
+                      }
+                      className="pointer-events-none h-[300%] w-[300%] origin-top-left border-0"
+                      style={{ transform: 'scale(0.3333)' }}
+                      tabIndex={-1}
+                    />
+                  </div>
                 ) : (
                   <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4">
                     <Layers className="h-8 w-8" strokeWidth={1.5} style={{ color: 'var(--accent-gold)' }} />

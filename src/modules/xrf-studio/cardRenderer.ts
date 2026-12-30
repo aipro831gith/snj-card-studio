@@ -70,7 +70,20 @@ export async function renderXrfCardToCanvas(
   if (showLogo && profile.logoDataUrl) {
     const logo = await loadImage(profile.logoDataUrl);
     if (logo) {
-      ctx.drawImage(logo, 42 * sx, 38 * sy, 76 * sx, 76 * sy);
+      const cx = 80 * sx;
+      const cy = 76 * sy;
+      const r = 38 * sx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logo, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = 2.5 * sx;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
       headerTextX = 132 * sx;
     }
   }
