@@ -193,11 +193,20 @@ export function App() {
           }}
         />
       ) : activeTemplate && activeTemplate.kind !== 'BUILTIN_XRF' ? (
-        <main className="stage-dots flex flex-1">
+        <main className="flex w-full flex-1 flex-col">
           <SandboxedTemplateFrame
             template={activeTemplate}
             activeProfile={activeProfile}
             theme={theme}
+          />
+        </main>
+      ) : activeTemplate ? (
+        <main className="flex w-full flex-1 flex-col">
+          <SandboxedTemplateFrame
+            template={activeTemplate}
+            activeProfile={activeProfile}
+            theme={theme}
+            srcUrl="./templates/snj_default_xrf_studio.html"
           />
         </main>
       ) : (

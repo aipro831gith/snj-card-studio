@@ -113,20 +113,18 @@ export function HomeTemplateLibrary({
                     />
                   </button>
 
-                  {tpl.kind !== 'BUILTIN_XRF' && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTemplate(tpl.id)}
-                      aria-label={`Delete ${tpl.name}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-lg border transition-colors"
-                      style={{
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--status-danger)',
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteTemplate(tpl.id)}
+                    aria-label={`Delete ${tpl.name}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border transition-colors"
+                    style={{
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--status-danger)',
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
                 </div>
               </div>
             </div>
