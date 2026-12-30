@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { Building2, Check, Plus, Trash2, Upload, X, Pencil } from 'lucide-react';
 import type { BusinessProfile } from '@/shared/contracts';
+import { LogoCropModal } from '@/modules/photo-cropper/LogoCropModal';
 
 interface BusinessProfileSwitcherProps {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export function BusinessProfileSwitcher({
   onClose,
 }: BusinessProfileSwitcherProps) {
   const [editing, setEditing] = useState<BusinessProfile | null>(null);
+  const [logoCropSrc, setLogoCropSrc] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -44,10 +46,11 @@ export function BusinessProfileSwitcher({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setEditing({ ...editing, logoDataUrl: reader.result });
+        setLogoCropSrc(reader.result);
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSubmit = async () => {
@@ -249,21 +252,56 @@ export function BusinessProfileSwitcher({
                 />
               </label>
               <div className="flex flex-col justify-end gap-2">
-                <div className="flex items-center gap-2">
-                  <label className="btn-ghost-snj inline-flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 text-xs">
-                    <Upload className="h-4 w-4" strokeWidth={1.5} />
-                    <span>{editing.logoDataUrl ? 'Change Logo' : 'Upload Logo'}</span>
+                <span className="text-xs font-medium">Business Logo</span>
+                <div className="flex items-center gap-3">
+                  {/* Circular Gold Ring Logo Preview (Click to Upload / Crop) */}
+                  <label
+                    className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 transition-transform hover:scale-105"
+                    style={{
+                      borderColor: 'var(--accent-gold)',
+                      backgroundColor: 'var(--bg-canvas)',
+                    }}
+                    title="Click to upload and crop logo in circle"
+                  >
+                    {editing.logoDataUrl ? (
+                      <img
+                        src={editing.logoDataUrl}
+                        alt="Selected business logo"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="px-1 text-center text-[9px] font-semibold leading-tight" style={{ color: 'var(--text-muted)' }}>
+                        Click to Upload
+                      </span>
+                    )}
                     <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
                   </label>
-                  {editing.logoDataUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setEditing({ ...editing, logoDataUrl: null })}
-                      className="btn-ghost-snj px-3 text-xs"
-                    >
-                      Clear
-                    </button>
-                  )}
+
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <label className="btn-ghost-snj inline-flex flex-1 cursor-pointer items-center justify-center gap-2 px-3 text-xs">
+                      <Upload className="h-4 w-4" strokeWidth={1.5} />
+                      <span>{editing.logoDataUrl ? 'Change Logo' : 'Upload Logo'}</span>
+                      <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                    </label>
+                    {editing.logoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoCropSrc(editing.logoDataUrl)}
+                        className="btn-ghost-snj px-3 text-xs"
+                      >
+                        Crop
+                      </button>
+                    )}
+                    {editing.logoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ ...editing, logoDataUrl: null })}
+                        className="btn-ghost-snj px-3 text-xs"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -283,6 +321,18 @@ export function BusinessProfileSwitcher({
           </div>
         )}
       </div>
+
+      <LogoCropModal
+        isOpen={Boolean(logoCropSrc)}
+        imageSrc={logoCropSrc ?? ''}
+        onCancel={() => setLogoCropSrc(null)}
+        onApply={(croppedPngDataUrl) => {
+          if (editing) {
+            setEditing({ ...editing, logoDataUrl: croppedPngDataUrl });
+          }
+          setLogoCropSrc(null);
+        }}
+      />
     </div>
   );
 }
