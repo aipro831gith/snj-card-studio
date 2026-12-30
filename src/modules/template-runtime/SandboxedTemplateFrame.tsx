@@ -27,6 +27,12 @@ export function SandboxedTemplateFrame({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const sendProfile = () => {
+    const rawLogo = activeProfile.logoDataUrl;
+    const resolvedLogo =
+      rawLogo && !rawLogo.startsWith('data:') && !rawLogo.startsWith('http')
+        ? new URL(rawLogo, window.location.href).href
+        : rawLogo;
+
     iframeRef.current?.contentWindow?.postMessage(
       {
         type: 'SNJ_APPLY_BUSINESS_PROFILE',
@@ -37,8 +43,8 @@ export function SandboxedTemplateFrame({
           phone: activeProfile.phone,
           email: activeProfile.email,
           gst: activeProfile.gst,
-          logoDataUrl: activeProfile.logoDataUrl,
-          showLogo: activeProfile.showLogoByDefault && Boolean(activeProfile.logoDataUrl),
+          logoDataUrl: resolvedLogo,
+          showLogo: activeProfile.showLogoByDefault && Boolean(resolvedLogo),
         },
       },
       '*'
