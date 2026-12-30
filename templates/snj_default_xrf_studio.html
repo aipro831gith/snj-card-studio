@@ -1895,8 +1895,8 @@
     el('inAddress').value = DEFAULTS.address;
     el('inSubtitle').value = DEFAULTS.subtitle;
     el('inCertId').value = DEFAULTS.certId;
-    el('inDate').value = DEFAULTS.date;
-    el('inName').value = DEFAULTS.name;
+    el('inDate').value = getTodayDateStr();
+    el('inName').value = getBusinessInitials(el('inShopName').value) || DEFAULTS.name;
     el('inPhone').value = DEFAULTS.phone;
     el('inWeight').value = DEFAULTS.weight;
     el('inItem').value = DEFAULTS.item;
@@ -2027,6 +2027,27 @@
   if (defaultPhotoImg.complete) onAssetReady(); else defaultPhotoImg.addEventListener('load', onAssetReady);
   window.addEventListener('load', redrawPreview);
 
+  /* --- AUTO DATE (DD-MM-YYYY) & INITIALS HELPER --- */
+  function getTodayDateStr() {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  }
+  function getBusinessInitials(shopName) {
+    if (!shopName || typeof shopName !== 'string') return '';
+    return shopName
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(w => w[0].toUpperCase())
+      .join(' ');
+  }
+  if (el('inDate')) {
+    el('inDate').value = getTodayDateStr();
+  }
+
   /* --- SNJ STUDIO LIVE BUSINESS PROFILE BRIDGE --- */
   window.addEventListener('message', (event) => {
     const msg = event.data;
@@ -2036,6 +2057,10 @@
       if (typeof name === 'string') {
         el('inShopName').value = name.toUpperCase();
         el('inShopName').dispatchEvent(new Event('input', { bubbles: true }));
+        if (el('inName')) {
+          el('inName').value = getBusinessInitials(name);
+          el('inName').dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }
       if (typeof address === 'string') {
         el('inAddress').value = address.toUpperCase();
