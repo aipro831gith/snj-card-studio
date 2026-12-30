@@ -1227,16 +1227,32 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    /* --- 2. EXACT SNJ LOGO (1-CLICK ON/OFF) + HEADER TEXT + BEVELED GOLD RIBBON --- */
-    const textCenterX = s.showLogo ? 1126 : W * 0.50;
+    /* --- 2. EXACT SNJ LOGO IN GOLDEN CIRCLE RING (1-CLICK ON/OFF) + HEADER TEXT + BEVELED GOLD RIBBON --- */
+    const textCenterX = s.showLogo ? 1140 : W * 0.50;
     if (s.showLogo && logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-      const logoW = 256;
-      const logoH = Math.round(logoW * (logoImg.naturalHeight / logoImg.naturalWidth));
+      const cx = 280;
+      const cy = 248;
+      const ringR = 126;
+      const pad = 16;
+      const maxImgSize = (ringR - pad) * 2;
+      const ratio = logoImg.naturalWidth / logoImg.naturalHeight;
+      const drawW = ratio >= 1 ? maxImgSize : maxImgSize * ratio;
+      const drawH = ratio >= 1 ? maxImgSize / ratio : maxImgSize;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(logoImg, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+      ctx.restore();
       ctx.save();
       ctx.shadowColor = 'rgba(20, 3, 5, 0.55)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 3;
-      ctx.drawImage(logoImg, 152, 124, logoW, logoH);
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -2025,6 +2041,38 @@
   if (logoImg.complete) onAssetReady(); else logoImg.addEventListener('load', onAssetReady);
   if (defaultPhotoImg.complete) onAssetReady(); else defaultPhotoImg.addEventListener('load', onAssetReady);
   window.addEventListener('load', redrawPreview);
+
+  /* --- SNJ STUDIO LIVE BUSINESS PROFILE BRIDGE --- */
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'SNJ_APPLY_BUSINESS_PROFILE' && msg.payload) {
+      const { name, address, phone, logoDataUrl, showLogo } = msg.payload;
+      if (typeof name === 'string') el('inShopName').value = name.toUpperCase();
+      if (typeof address === 'string') el('inAddress').value = address.toUpperCase();
+      if (typeof phone === 'string') el('inPhone').value = phone;
+      if (typeof showLogo === 'boolean' && el('toggleLogo')) {
+        el('toggleLogo').checked = showLogo && Boolean(logoDataUrl);
+      }
+      if (logoDataUrl && logoImg) {
+        const nextLogo = new Image();
+        nextLogo.crossOrigin = 'anonymous';
+        nextLogo.onload = () => {
+          logoImg.src = logoDataUrl;
+          redrawPreview();
+        };
+        nextLogo.src = logoDataUrl;
+      } else {
+        redrawPreview();
+      }
+    }
+  });
+  try {
+    window.parent.postMessage({
+      type: 'SNJ_TEMPLATE_READY',
+      payload: { templateVersion: '1.0', supportedFields: ['name','address','phone','email','gst','logo'] }
+    }, '*');
+  } catch (e) {}
 })();
 </script>
 </body>
