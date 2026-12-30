@@ -935,6 +935,7 @@
 
   const plateImg = el('assetPlate');
   const logoImg = el('assetLogo');
+  let activeLogoImg = logoImg; // Swapped atomically ONLY after new logo fully decodes
   const defaultPhotoImg = el('assetDefaultPhoto');
   let activePhotoImg = defaultPhotoImg; // Can be replaced by cropped canvas/image
   let rawUploadedImg = defaultPhotoImg; // Original uncropped image for re-cropping
@@ -1229,14 +1230,14 @@
 
     /* --- 2. EXACT SNJ LOGO (1-CLICK ON/OFF) + HEADER TEXT + BEVELED GOLD RIBBON --- */
     const textCenterX = s.showLogo ? 1126 : W * 0.50;
-    if (s.showLogo && logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+    if (s.showLogo && activeLogoImg && activeLogoImg.complete && activeLogoImg.naturalWidth > 0) {
       const logoW = 256;
-      const logoH = Math.round(logoW * (logoImg.naturalHeight / logoImg.naturalWidth));
+      const logoH = Math.round(logoW * (activeLogoImg.naturalHeight / activeLogoImg.naturalWidth));
       ctx.save();
       ctx.shadowColor = 'rgba(20, 3, 5, 0.55)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 3;
-      ctx.drawImage(logoImg, 152, 124, logoW, logoH);
+      ctx.drawImage(activeLogoImg, 152, 124, logoW, logoH);
       ctx.restore();
     }
 
@@ -2048,14 +2049,19 @@
       if (el('toggleLogo')) {
         el('toggleLogo').checked = shouldShowLogo;
       }
-      if (logoDataUrl && logoImg) {
+      if (shouldShowLogo && logoDataUrl) {
         const nextLogo = new Image();
-        nextLogo.crossOrigin = 'anonymous';
+        // Do NOT set crossOrigin on data: URLs; swap activeLogoImg ONLY once fully decoded
+        if (!logoDataUrl.startsWith('data:')) {
+          nextLogo.crossOrigin = 'anonymous';
+        }
         nextLogo.onload = () => {
-          logoImg.src = logoDataUrl;
+          activeLogoImg = nextLogo;
           redrawPreview();
         };
         nextLogo.onerror = () => {
+          // Fallback to built-in logo instead of blanking out
+          activeLogoImg = logoImg;
           redrawPreview();
         };
         nextLogo.src = logoDataUrl;
