@@ -1389,8 +1389,8 @@
     ctx.fillText(karatFull, 142, kY + kH / 2 + 2);
     ctx.restore();
 
-    /* --- 5. RIGHT ORNATE GOLD-BEVEL JEWELLERY PHOTO FRAME (1200 DPI vector crisp!) --- */
-    const fX = 1272, fY = 482, fW = 626, fH = 428;
+    /* --- 5. RIGHT ORNATE GOLD-BEVEL JEWELLERY PHOTO FRAME (EXPANDED TO ALIGN WITH BOTTOM TABLE) --- */
+    const fX = 1272, fY = 482, fW = 626, fH = 698;
     ctx.save();
     ctx.shadowColor = 'rgba(40, 18, 8, 0.36)';
     ctx.shadowBlur = 16;
@@ -1428,10 +1428,10 @@
     drawCornerScroll(ctx, pX + 10, pY + pH - 10, 62, false, true, '#f2d492', 0.9);
     drawCornerScroll(ctx, pX + pW - 10, pY + pH - 10, 62, true, true, '#f2d492', 0.9);
 
-    /* --- 6. FULL-SIZE CRISP 1200 DPI OFFLINE QR CODE (ENLARGED FOR FAST SCANNING) --- */
+    /* --- 6. FULL-SIZE CRISP 1200 DPI OFFLINE QR CODE (BESIDE TEXT & PHOTO, ZERO OVERLAP) --- */
     const qrPayload = buildQrText(s);
     el('qrTextPreview').textContent = qrPayload;
-    const qrBoxX = 124, qrBoxY = 948, qrBoxSize = 290;
+    const qrBoxX = 940, qrBoxY = 532, qrBoxSize = 290;
     ctx.save();
     ctx.shadowColor = 'rgba(40, 20, 10, 0.22)';
     ctx.shadowBlur = 10;
@@ -1465,8 +1465,8 @@
     ctx.drawImage(tmpQr, qrBoxX + qrPad, qrBoxY + qrPad, qrDraw, qrDraw);
     ctx.restore();
 
-    /* --- 7. DOUBLE-BORDER GOLD METAL BREAKDOWN TABLE (1200 DPI vector crisp!) --- */
-    const tX = 1126, tY = 1002, tW = 776, tH = 178;
+    /* --- 7. DOUBLE-BORDER GOLD METAL BREAKDOWN TABLE (BELOW PRODUCT KARAT, ALIGNED WITH PHOTO) --- */
+    const tX = 124, tY = 1002, tW = 1090, tH = 178;
     ctx.fillStyle = 'rgba(252, 246, 232, 0.78)';
     ctx.fillRect(tX, tY, tW, tH);
     ctx.strokeStyle = '#b98944';

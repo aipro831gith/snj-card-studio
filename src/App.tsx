@@ -65,23 +65,6 @@ export function App() {
       }
       setReady(true);
     })();
-    const onKeyUpper = (e: Event) => {
-      const target = e.target as HTMLInputElement | null;
-      if (!target || target.tagName !== 'INPUT') return;
-      const t = (target.getAttribute('type') || 'text').toLowerCase();
-      if (t !== 'text' && t !== 'search') return;
-      const upper = target.value.toUpperCase();
-      if (target.value !== upper) {
-        const s = target.selectionStart;
-        const en = target.selectionEnd;
-        target.value = upper;
-        if (s !== null && en !== null) {
-          try { target.setSelectionRange(s, en); } catch { /* ignore */ }
-        }
-      }
-    };
-    document.addEventListener('input', onKeyUpper, true);
-    return () => document.removeEventListener('input', onKeyUpper, true);
   }, []);
 
   const toggleTheme = async () => {

@@ -211,8 +211,8 @@ export function BusinessProfileSwitcher({
                 <input
                   className="input-snj mt-1"
                   value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  placeholder="Shree Narayan Jewellers"
+                  onChange={(e) => setEditing({ ...editing, name: e.target.value.toUpperCase() })}
+                  placeholder="SHREE NARAYAN JEWELLERS"
                 />
               </label>
               <label className="block text-xs font-medium">
@@ -229,8 +229,8 @@ export function BusinessProfileSwitcher({
                 <input
                   className="input-snj mt-1"
                   value={editing.address}
-                  onChange={(e) => setEditing({ ...editing, address: e.target.value })}
-                  placeholder="Street, City"
+                  onChange={(e) => setEditing({ ...editing, address: e.target.value.toUpperCase() })}
+                  placeholder="STREET, CITY"
                 />
               </label>
               <label className="block text-xs font-medium">
@@ -247,7 +247,7 @@ export function BusinessProfileSwitcher({
                 <input
                   className="input-snj mt-1"
                   value={editing.gst ?? ''}
-                  onChange={(e) => setEditing({ ...editing, gst: e.target.value })}
+                  onChange={(e) => setEditing({ ...editing, gst: e.target.value.toUpperCase() })}
                   placeholder="19ABCDE1234F1Z5"
                 />
               </label>
