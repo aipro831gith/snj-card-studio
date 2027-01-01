@@ -475,6 +475,7 @@
       <option value="720|0">720 DPI • Epson L8050 Best (2426×1530)</option>
       <option value="600|0">600 DPI • Standard High (2022×1275)</option>
     </select>
+    <button type="button" class="btn" id="btnTopAutoBg" title="Toggle Auto-Fix Background (Print Safe)">✨ Auto-Fix BG: OFF</button>
     <button type="button" class="btn" id="btnReset">Reset Default</button>
     <button type="button" class="btn btn-gold" id="btnExportPng">⬇ Download 1200 DPI PNG</button>
   </div>
@@ -608,6 +609,30 @@
         <button type="button" class="btn btn-sm" id="btnReCrop">✂ Crop / Rotate Current</button>
         <input type="file" id="filePhoto" accept="image/*" style="display:none;">
       </div>
+
+      <!-- One-Click Jewellery Background Replacer (Print Safe) -->
+      <div style="background:rgba(0,0,0,0.22);border:1px solid var(--ui-border);border-radius:9px;padding:9px;margin-bottom:10px;">
+        <div class="toggle-row" style="margin-bottom:7px;">
+          <span style="font-size:12px;font-weight:700;color:#f5d996;">Auto-Fix Background (Print Safe)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggleAutoBg">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;" id="bgPresetGroup">
+          <button type="button" class="btn btn-sm bg-preset-btn active" data-preset="ivory" style="flex:1;min-width:90px;font-size:10.5px;border-color:#d8b36a;background:linear-gradient(135deg,#FAF6EA,#EAE0C8);color:#2a1808;font-weight:700;">Royal Ivory</button>
+          <button type="button" class="btn btn-sm bg-preset-btn" data-preset="champagne" style="flex:1;min-width:95px;font-size:10.5px;background:linear-gradient(135deg,#F5EAD6,#E0CCA8);color:#2a1808;font-weight:700;">Champagne Silk</button>
+          <button type="button" class="btn btn-sm bg-preset-btn" data-preset="maroon" style="flex:1;min-width:100px;font-size:10.5px;background:linear-gradient(135deg,#8C2D2D,#5E1919);color:#fce9b5;font-weight:700;">Auspicious Maroon</button>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--ui-muted);margin-bottom:3px;">
+            <span>Edge Cleanup / Sensitivity</span>
+            <span id="bgSensLabel">35%</span>
+          </div>
+          <input type="range" id="bgSensSlider" min="10" max="75" value="35" style="width:100%;accent-color:#d8b36a;">
+        </div>
+      </div>
+
       <div>
         <label class="f-label" for="inNote">Bottom Disclaimer Note</label>
         <input type="text" id="inNote" value="Note: Max. deviation +/- 0.50% as per machine specification.">
@@ -937,8 +962,143 @@
   const logoImg = el('assetLogo');
   let activeLogoImg = logoImg; // Swapped atomically ONLY after new logo fully decodes
   const defaultPhotoImg = el('assetDefaultPhoto');
-  let activePhotoImg = defaultPhotoImg; // Can be replaced by cropped canvas/image
+  let activePhotoImg = defaultPhotoImg; // Final image rendered on card (after crop + optional bg fix)
+  let baseCroppedImg = defaultPhotoImg; // Clean cropped image BEFORE bg replacement
   let rawUploadedImg = defaultPhotoImg; // Original uncropped image for re-cropping
+
+  const BG_PRESETS = {
+    ivory: { c1: '#FAF6EA', c2: '#EAE0C8' },
+    champagne: { c1: '#F5EAD6', c2: '#E0CCA8' },
+    maroon: { c1: '#8C2D2D', c2: '#5E1919' }
+  };
+  let bgState = {
+    enabled: false,
+    preset: 'ivory',
+    sensitivity: 35
+  };
+
+  /**
+   * 100% Free Client-Side Edge-Connected Dark Background Remover
+   * Removes dark/black backgrounds from outer edges inward using BFS flood-fill
+   * with soft edge feathering + Vastu radial gradient + 3D contact drop-shadow.
+   */
+  function applyBackgroundFix(srcImg) {
+    if (!bgState.enabled || !srcImg) {
+      activePhotoImg = baseCroppedImg;
+      return;
+    }
+    const sw = srcImg.naturalWidth || srcImg.width;
+    const sh = srcImg.naturalHeight || srcImg.height;
+    if (!sw || !sh) return;
+
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+
+    const cutCanvas = document.createElement('canvas');
+    cutCanvas.width = w;
+    cutCanvas.height = h;
+    const cctx = cutCanvas.getContext('2d', { willReadFrequently: true });
+    cctx.drawImage(srcImg, 0, 0, w, h);
+
+    const imgData = cctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    // Map sensitivity (10..75%) -> luminance threshold (~32..145)
+    const sens = Math.max(10, Math.min(75, bgState.sensitivity));
+    const threshold = 20 + sens * 1.65;
+    const feather = 28;
+
+    const isDarkVal = (idx) => {
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC - minC;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      // Preserve gold/saturated highlights; target dark/low-saturation background pixels
+      return lum < threshold + feather && sat < 58;
+    };
+
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let qHead = 0, qTail = 0;
+
+    const pushPixel = (x, y) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const p = y * w + x;
+      if (visited[p]) return;
+      const idx = p * 4;
+      if (isDarkVal(idx)) {
+        visited[p] = 1;
+        queue[qTail++] = p;
+      }
+    };
+
+    // Seed from all 4 outer edges
+    for (let x = 0; x < w; x++) { pushPixel(x, 0); pushPixel(x, h - 1); }
+    for (let y = 0; y < h; y++) { pushPixel(0, y); pushPixel(w - 1, y); }
+
+    while (qHead < qTail) {
+      const p = queue[qHead++];
+      const x = p % w;
+      const y = (p - x) / w;
+      const idx = p * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+      if (lum <= threshold) {
+        data[idx + 3] = 0;
+      } else {
+        const t = (lum - threshold) / feather;
+        data[idx + 3] = Math.min(data[idx + 3], Math.round(255 * t));
+      }
+
+      if (x > 0) pushPixel(x - 1, y);
+      if (x < w - 1) pushPixel(x + 1, y);
+      if (y > 0) pushPixel(x, y - 1);
+      if (y < h - 1) pushPixel(x, y + 1);
+    }
+
+    cctx.putImageData(imgData, 0, 0);
+
+    // Composite onto selected Vastu radial gradient with soft 3D contact shadow
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const octx = out.getContext('2d');
+    const preset = BG_PRESETS[bgState.preset] || BG_PRESETS.ivory;
+    const grad = octx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.08, w / 2, h / 2, Math.max(w, h) * 0.72);
+    grad.addColorStop(0, preset.c1);
+    grad.addColorStop(1, preset.c2);
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, w, h);
+
+    octx.save();
+    octx.shadowColor = 'rgba(40, 25, 10, 0.22)';
+    octx.shadowBlur = 8;
+    octx.shadowOffsetX = 0;
+    octx.shadowOffsetY = 3;
+    octx.drawImage(cutCanvas, 0, 0);
+    octx.restore();
+
+    activePhotoImg = out;
+  }
+
+  function refreshBgControlsUI() {
+    if (el('toggleAutoBg')) el('toggleAutoBg').checked = bgState.enabled;
+    if (el('btnTopAutoBg')) {
+      el('btnTopAutoBg').textContent = bgState.enabled ? '✨ Auto-Fix BG: ON' : '✨ Auto-Fix BG: OFF';
+      el('btnTopAutoBg').style.borderColor = bgState.enabled ? '#d8b36a' : '';
+      el('btnTopAutoBg').style.color = bgState.enabled ? '#fce9b5' : '';
+    }
+    if (el('bgSensLabel')) el('bgSensLabel').textContent = `${bgState.sensitivity}%`;
+    document.querySelectorAll('.bg-preset-btn').forEach(btn => {
+      const isAct = btn.getAttribute('data-preset') === bgState.preset;
+      btn.style.outline = isAct ? '2px solid #d8b36a' : 'none';
+      btn.style.outlineOffset = '1px';
+    });
+  }
 
   const DEFAULTS = {
     showLogo: true,
@@ -1811,32 +1971,52 @@
   }
 
   function applyCropToCard() {
-    const outW = 1400, outH = Math.round(1400 / PHOTO_ASPECT); // Ultra-crisp for 600 DPI frame
     const out = document.createElement('canvas');
-    out.width = outW; out.height = outH;
-    const octx = out.getContext('2d');
     const rc = cropState.rotCanvas;
+    const maxDim = 1600;
 
     if (cropState.mode === '4dot') {
       const r = cropState.rect;
-      octx.drawImage(rc, r.x * rc.width, r.y * rc.height, r.w * rc.width, r.h * rc.height, 0, 0, outW, outH);
+      const sx = Math.max(0, r.x * rc.width);
+      const sy = Math.max(0, r.y * rc.height);
+      const sw = Math.max(1, r.w * rc.width);
+      const sh = Math.max(1, r.h * rc.height);
+      // Preserve EXACT aspect ratio of the user's crop region — never stretch or pre-clip!
+      const sc = Math.min(1, maxDim / Math.max(sw, sh));
+      out.width = Math.max(1, Math.round(sw * sc));
+      out.height = Math.max(1, Math.round(sh * sc));
+      const octx = out.getContext('2d');
+      octx.drawImage(rc, sx, sy, sw, sh, 0, 0, out.width, out.height);
     } else {
-      // Map 6 independent points (TL=0, TM=1, TR=2, BR=3, BM=4, BL=5) -> 4-triangle mesh covering output rect
       const sp = cropState.pts.map(p => ({ x: p.x * rc.width, y: p.y * rc.height }));
+      const minX = Math.min(...sp.map(p => p.x)), maxX = Math.max(...sp.map(p => p.x));
+      const minY = Math.min(...sp.map(p => p.y)), maxY = Math.max(...sp.map(p => p.y));
+      const sw = Math.max(1, maxX - minX);
+      const sh = Math.max(1, maxY - minY);
+      const sc = Math.min(1, maxDim / Math.max(sw, sh));
+      const outW = Math.max(1, Math.round(sw * sc));
+      const outH = Math.max(1, Math.round(sh * sc));
+      out.width = outW;
+      out.height = outH;
+      const octx = out.getContext('2d');
       const dp = [
         { x: 0, y: 0 }, { x: outW / 2, y: 0 }, { x: outW, y: 0 },
         { x: outW, y: outH }, { x: outW / 2, y: outH }, { x: 0, y: outH }
       ];
-      // Left quad (0,1,4,5) -> 2 tris; Right quad (1,2,3,4) -> 2 tris
       drawAffineTriangle(octx, rc, sp[0], sp[1], sp[4], dp[0], dp[1], dp[4]);
       drawAffineTriangle(octx, rc, sp[0], sp[4], sp[5], dp[0], dp[4], dp[5]);
       drawAffineTriangle(octx, rc, sp[1], sp[2], sp[3], dp[1], dp[2], dp[3]);
       drawAffineTriangle(octx, rc, sp[1], sp[3], sp[4], dp[1], dp[3], dp[4]);
     }
-    activePhotoImg = out;
+    baseCroppedImg = out;
+    if (bgState.enabled) {
+      applyBackgroundFix(baseCroppedImg);
+    } else {
+      activePhotoImg = baseCroppedImg;
+    }
     cropModal.classList.remove('open');
     redrawPreview();
-    showToast('Photo cropped & applied to card!');
+    showToast('Photo cropped & applied cleanly to card!');
   }
 
   function openCropModal(resetBox) {
@@ -1908,7 +2088,13 @@
     el('mLabel4').value = DEFAULTS.m4Label; el('mVal4').value = DEFAULTS.m4Val;
     el('inNote').value = DEFAULTS.note;
     activePhotoImg = defaultPhotoImg;
+    baseCroppedImg = defaultPhotoImg;
     rawUploadedImg = defaultPhotoImg;
+    bgState.enabled = false;
+    bgState.preset = 'ivory';
+    bgState.sensitivity = 35;
+    if (el('bgSensSlider')) el('bgSensSlider').value = '35';
+    refreshBgControlsUI();
     cropState.rotDeg = 0;
     el('rotSlider').value = '0';
     el('rotNumber').value = '0';
@@ -1961,6 +2147,46 @@
   el('btnCloseCrop').addEventListener('click', () => cropModal.classList.remove('open'));
   el('btnCancelCrop').addEventListener('click', () => cropModal.classList.remove('open'));
   el('btnApplyCrop').addEventListener('click', applyCropToCard);
+
+  /* --- AUTO-FIX BACKGROUND (PRINT SAFE) EVENT WIRING --- */
+  function runBgUpdate() {
+    refreshBgControlsUI();
+    applyBackgroundFix(baseCroppedImg);
+    redrawPreview();
+  }
+  if (el('toggleAutoBg')) {
+    el('toggleAutoBg').addEventListener('change', (e) => {
+      bgState.enabled = Boolean(e.target.checked);
+      runBgUpdate();
+      showToast(bgState.enabled ? 'Auto-Fix Background applied (Print Safe)!' : 'Original background restored.');
+    });
+  }
+  if (el('btnTopAutoBg')) {
+    el('btnTopAutoBg').addEventListener('click', () => {
+      bgState.enabled = !bgState.enabled;
+      runBgUpdate();
+      showToast(bgState.enabled ? 'Auto-Fix Background applied (Print Safe)!' : 'Original background restored.');
+    });
+  }
+  document.querySelectorAll('.bg-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      bgState.preset = btn.getAttribute('data-preset') || 'ivory';
+      bgState.enabled = true;
+      runBgUpdate();
+      showToast(`Applied ${btn.textContent} background!`);
+    });
+  });
+  if (el('bgSensSlider')) {
+    el('bgSensSlider').addEventListener('input', (e) => {
+      bgState.sensitivity = parseInt(e.target.value, 10) || 35;
+      if (bgState.enabled) {
+        runBgUpdate();
+      } else {
+        refreshBgControlsUI();
+      }
+    });
+  }
+  refreshBgControlsUI();
 
   function setRotation(deg) {
     let d = ((parseFloat(deg) || 0) % 360 + 360) % 360;
