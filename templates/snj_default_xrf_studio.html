@@ -1011,24 +1011,34 @@
     const threshold = Math.max(baseBgLum + 12, 18 + sens * 1.65);
     const feather = 26;
 
-    // Pass 1: Loop-aware dark/low-saturation mask (protects warm gold & bright silver)
+    // Pass 1: Loop-aware dark/black/velvet mask (protects warm Gold & bright Silver)
     const alphaBuf = new Uint8Array(w * h);
-    for (let p = 0; p < w * h; p++) {
-      const idx = p * 4;
-      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      const maxC = Math.max(r, g, b);
-      const minC = Math.min(r, g, b);
-      const sat = maxC - minC;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isWarmGold = (r - b) > 18 && lum > 38;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const idx = p * 4;
+        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC - minC;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-      if (!isWarmGold && sat < 52 && lum <= threshold) {
-        alphaBuf[p] = 0;
-      } else if (!isWarmGold && sat < 52 && lum < threshold + feather) {
-        const t = (lum - threshold) / feather;
-        alphaBuf[p] = Math.min(data[idx + 3], Math.round(255 * t));
-      } else {
-        alphaBuf[p] = data[idx + 3];
+        // Protect warm Gold jewellery (high R & G, strong yellow/gold hue) & bright Silver highlights
+        const isWarmGold = r > 105 && g > 65 && (r - b) > 28;
+        const isDarkNeutral = sat < 62 && lum <= threshold;
+        const isDarkVelvetRed = !isWarmGold && r > g + 15 && g < 58 && b < 58 && lum <= threshold + 25;
+        // Strip thin white/light screenshot border strips within 2% of outer edges
+        const isOuterEdge = x < w * 0.02 || x > w * 0.98 || y < h * 0.02 || y > h * 0.98;
+        const isEdgeStrip = isOuterEdge && sat < 45 && lum > 165;
+
+        if (isDarkNeutral || isDarkVelvetRed || isEdgeStrip) {
+          alphaBuf[p] = 0;
+        } else if (!isWarmGold && sat < 62 && lum < threshold + feather) {
+          const t = (lum - threshold) / feather;
+          alphaBuf[p] = Math.min(data[idx + 3], Math.round(255 * t));
+        } else {
+          alphaBuf[p] = data[idx + 3];
+        }
       }
     }
 
