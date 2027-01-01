@@ -610,19 +610,14 @@
         <input type="file" id="filePhoto" accept="image/*" style="display:none;">
       </div>
 
-      <!-- One-Click Jewellery Background Replacer (Print Safe) -->
+      <!-- One-Click Jewellery Background Replacer (Single Unified Maroon, Print Safe) -->
       <div style="background:rgba(0,0,0,0.22);border:1px solid var(--ui-border);border-radius:9px;padding:9px;margin-bottom:10px;">
         <div class="toggle-row" style="margin-bottom:7px;">
-          <span style="font-size:12px;font-weight:700;color:#f5d996;">Auto-Fix Background (Print Safe)</span>
+          <span style="font-size:12px;font-weight:700;color:#f5d996;">Auto-Fix Background (Maroon)</span>
           <label class="switch">
             <input type="checkbox" id="toggleAutoBg">
             <span class="slider"></span>
           </label>
-        </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;" id="bgPresetGroup">
-          <button type="button" class="btn btn-sm bg-preset-btn active" data-preset="ivory" style="flex:1;min-width:90px;font-size:10.5px;border-color:#d8b36a;background:linear-gradient(135deg,#FAF6EA,#EAE0C8);color:#2a1808;font-weight:700;">Royal Ivory</button>
-          <button type="button" class="btn btn-sm bg-preset-btn" data-preset="champagne" style="flex:1;min-width:95px;font-size:10.5px;background:linear-gradient(135deg,#F5EAD6,#E0CCA8);color:#2a1808;font-weight:700;">Champagne Silk</button>
-          <button type="button" class="btn btn-sm bg-preset-btn" data-preset="maroon" style="flex:1;min-width:100px;font-size:10.5px;background:linear-gradient(135deg,#8C2D2D,#5E1919);color:#fce9b5;font-weight:700;">Auspicious Maroon</button>
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--ui-muted);margin-bottom:3px;">
@@ -966,21 +961,18 @@
   let baseCroppedImg = defaultPhotoImg; // Clean cropped image BEFORE bg replacement
   let rawUploadedImg = defaultPhotoImg; // Original uncropped image for re-cropping
 
-  const BG_PRESETS = {
-    ivory: { c1: '#FAF6EA', c2: '#EAE0C8' },
-    champagne: { c1: '#F5EAD6', c2: '#E0CCA8' },
-    maroon: { c1: '#8C2D2D', c2: '#5E1919' }
-  };
   let bgState = {
     enabled: false,
-    preset: 'ivory',
     sensitivity: 35
   };
 
   /**
-   * 100% Free Client-Side Edge-Connected Dark Background Remover
-   * Removes dark/black backgrounds from outer edges inward using BFS flood-fill
-   * with soft edge feathering + Vastu radial gradient + 3D contact drop-shadow.
+   * 100% Free Client-Side Crisp Loop-Aware Dark Background Remover
+   * - Removes dark/velvet backgrounds both outside AND inside closed jewellery loops.
+   * - Strictly protects warm Gold (R > B + 16) and bright Silver/Diamond highlights.
+   * - Runs a 3x3 despeckle pass to wipe out white velvet dust specks.
+   * - Outputs a pure transparent cutout so the entire card photo frame renders
+   *   ONE seamless, unified Maroon background with zero two-tone mismatch.
    */
   function applyBackgroundFix(srcImg) {
     if (!bgState.enabled || !srcImg) {
@@ -1005,84 +997,61 @@
     const imgData = cctx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
-    // Map sensitivity (10..75%) -> luminance threshold (~32..145)
+    // Sample average dark background luminance from outer border
+    let borderSum = 0, borderCnt = 0;
+    for (let x = 0; x < w; x += 4) {
+      for (const y of [0, h - 1]) {
+        const i = (y * w + x) * 4;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (lum < 120) { borderSum += lum; borderCnt++; }
+      }
+    }
+    const baseBgLum = borderCnt > 10 ? borderSum / borderCnt : 28;
     const sens = Math.max(10, Math.min(75, bgState.sensitivity));
-    const threshold = 20 + sens * 1.65;
-    const feather = 28;
+    const threshold = Math.max(baseBgLum + 12, 18 + sens * 1.65);
+    const feather = 26;
 
-    const isDarkVal = (idx) => {
+    // Pass 1: Loop-aware dark/low-saturation mask (protects warm gold & bright silver)
+    const alphaBuf = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) {
+      const idx = p * 4;
       const r = data[idx], g = data[idx + 1], b = data[idx + 2];
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
       const sat = maxC - minC;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      // Preserve gold/saturated highlights; target dark/low-saturation background pixels
-      return lum < threshold + feather && sat < 58;
-    };
+      const isWarmGold = (r - b) > 18 && lum > 38;
 
-    const visited = new Uint8Array(w * h);
-    const queue = new Int32Array(w * h);
-    let qHead = 0, qTail = 0;
-
-    const pushPixel = (x, y) => {
-      if (x < 0 || x >= w || y < 0 || y >= h) return;
-      const p = y * w + x;
-      if (visited[p]) return;
-      const idx = p * 4;
-      if (isDarkVal(idx)) {
-        visited[p] = 1;
-        queue[qTail++] = p;
-      }
-    };
-
-    // Seed from all 4 outer edges
-    for (let x = 0; x < w; x++) { pushPixel(x, 0); pushPixel(x, h - 1); }
-    for (let y = 0; y < h; y++) { pushPixel(0, y); pushPixel(w - 1, y); }
-
-    while (qHead < qTail) {
-      const p = queue[qHead++];
-      const x = p % w;
-      const y = (p - x) / w;
-      const idx = p * 4;
-      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-
-      if (lum <= threshold) {
-        data[idx + 3] = 0;
-      } else {
+      if (!isWarmGold && sat < 52 && lum <= threshold) {
+        alphaBuf[p] = 0;
+      } else if (!isWarmGold && sat < 52 && lum < threshold + feather) {
         const t = (lum - threshold) / feather;
-        data[idx + 3] = Math.min(data[idx + 3], Math.round(255 * t));
+        alphaBuf[p] = Math.min(data[idx + 3], Math.round(255 * t));
+      } else {
+        alphaBuf[p] = data[idx + 3];
       }
+    }
 
-      if (x > 0) pushPixel(x - 1, y);
-      if (x < w - 1) pushPixel(x + 1, y);
-      if (y > 0) pushPixel(x, y - 1);
-      if (y < h - 1) pushPixel(x, y + 1);
+    // Pass 2: 3x3 Despeckle (wipes out isolated 1-2px white velvet dust specks)
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const p = y * w + x;
+        if (alphaBuf[p] > 0) {
+          let opaqueNeighbors = 0;
+          if (alphaBuf[p - 1] > 80) opaqueNeighbors++;
+          if (alphaBuf[p + 1] > 80) opaqueNeighbors++;
+          if (alphaBuf[p - w] > 80) opaqueNeighbors++;
+          if (alphaBuf[p + w] > 80) opaqueNeighbors++;
+          if (opaqueNeighbors <= 1) {
+            alphaBuf[p] = 0;
+          }
+        }
+        data[p * 4 + 3] = alphaBuf[p];
+      }
     }
 
     cctx.putImageData(imgData, 0, 0);
-
-    // Composite onto selected Vastu radial gradient with soft 3D contact shadow
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    const octx = out.getContext('2d');
-    const preset = BG_PRESETS[bgState.preset] || BG_PRESETS.ivory;
-    const grad = octx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.08, w / 2, h / 2, Math.max(w, h) * 0.72);
-    grad.addColorStop(0, preset.c1);
-    grad.addColorStop(1, preset.c2);
-    octx.fillStyle = grad;
-    octx.fillRect(0, 0, w, h);
-
-    octx.save();
-    octx.shadowColor = 'rgba(40, 25, 10, 0.22)';
-    octx.shadowBlur = 8;
-    octx.shadowOffsetX = 0;
-    octx.shadowOffsetY = 3;
-    octx.drawImage(cutCanvas, 0, 0);
-    octx.restore();
-
-    activePhotoImg = out;
+    activePhotoImg = cutCanvas;
   }
 
   function refreshBgControlsUI() {
@@ -1093,11 +1062,6 @@
       el('btnTopAutoBg').style.color = bgState.enabled ? '#fce9b5' : '';
     }
     if (el('bgSensLabel')) el('bgSensLabel').textContent = `${bgState.sensitivity}%`;
-    document.querySelectorAll('.bg-preset-btn').forEach(btn => {
-      const isAct = btn.getAttribute('data-preset') === bgState.preset;
-      btn.style.outline = isAct ? '2px solid #d8b36a' : 'none';
-      btn.style.outlineOffset = '1px';
-    });
   }
 
   const DEFAULTS = {
@@ -1570,7 +1534,15 @@
     ctx.beginPath();
     ctx.rect(pX, pY, pW, pH);
     ctx.clip();
-    ctx.fillStyle = '#3d080d';
+    if (bgState.enabled) {
+      // Unified rich Maroon radial gradient across the ENTIRE photo frame (zero two-tone mismatch)
+      const bgGrad = ctx.createRadialGradient(pX + pW / 2, pY + pH / 2, Math.min(pW, pH) * 0.08, pX + pW / 2, pY + pH / 2, Math.max(pW, pH) * 0.72);
+      bgGrad.addColorStop(0, '#7A1E24');
+      bgGrad.addColorStop(1, '#3D080D');
+      ctx.fillStyle = bgGrad;
+    } else {
+      ctx.fillStyle = '#3d080d';
+    }
     ctx.fillRect(pX, pY, pW, pH);
     if (activePhotoImg && ((activePhotoImg.naturalWidth || activePhotoImg.width) > 0)) {
       const iw = activePhotoImg.naturalWidth || activePhotoImg.width;
@@ -1578,7 +1550,17 @@
       // Full-image fit (contain): NEVER auto-crop any uploaded or default jewellery photo
       const sc = Math.min(pW / iw, pH / ih);
       const dw = iw * sc, dh = ih * sc;
-      ctx.drawImage(activePhotoImg, pX + (pW - dw) / 2, pY + (pH - dh) / 2, dw, dh);
+      if (bgState.enabled) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(18, 4, 4, 0.38)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 4;
+        ctx.drawImage(activePhotoImg, pX + (pW - dw) / 2, pY + (pH - dh) / 2, dw, dh);
+        ctx.restore();
+      } else {
+        ctx.drawImage(activePhotoImg, pX + (pW - dw) / 2, pY + (pH - dh) / 2, dw, dh);
+      }
     }
     ctx.restore();
     ctx.strokeStyle = 'rgba(242, 212, 146, 0.88)';
@@ -2091,7 +2073,6 @@
     baseCroppedImg = defaultPhotoImg;
     rawUploadedImg = defaultPhotoImg;
     bgState.enabled = false;
-    bgState.preset = 'ivory';
     bgState.sensitivity = 35;
     if (el('bgSensSlider')) el('bgSensSlider').value = '35';
     refreshBgControlsUI();
@@ -2168,14 +2149,6 @@
       showToast(bgState.enabled ? 'Auto-Fix Background applied (Print Safe)!' : 'Original background restored.');
     });
   }
-  document.querySelectorAll('.bg-preset-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      bgState.preset = btn.getAttribute('data-preset') || 'ivory';
-      bgState.enabled = true;
-      runBgUpdate();
-      showToast(`Applied ${btn.textContent} background!`);
-    });
-  });
   if (el('bgSensSlider')) {
     el('bgSensSlider').addEventListener('input', (e) => {
       bgState.sensitivity = parseInt(e.target.value, 10) || 35;
