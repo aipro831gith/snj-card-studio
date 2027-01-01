@@ -46,9 +46,10 @@ export function PhotoCropModal({ isOpen, imageSrc, onCancel, onApply }: PhotoCro
     ctx.fillStyle = EXTERIOR_FILL_HEX;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const coverBase = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+    // WhatsApp-style full-image fit (contain) so large 16:9 photos open 100% visible — never pre-cropped
+    const fitBase = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
     const autoZoom = mode === '4-dot' ? computeAutoZoomCoverScale(rotation, canvas.width, canvas.height) : 1;
-    const finalScale = coverBase * autoZoom * zoom;
+    const finalScale = fitBase * (rotation === 0 ? 1 : autoZoom) * zoom;
 
     ctx.save();
     ctx.translate(canvas.width / 2 + offsetX, canvas.height / 2 + offsetY);
