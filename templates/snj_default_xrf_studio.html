@@ -1599,15 +1599,12 @@
   }
 
   function resetCropBox() {
-    const rc = cropState.rotCanvas;
-    const imgAspect = rc.width / rc.height;
-    let rw = 0.86, rh = rw * (imgAspect / PHOTO_ASPECT);
-    if (rh > 0.86) { rh = 0.86; rw = rh * (PHOTO_ASPECT / imgAspect); }
-    const rx = (1 - rw) / 2, ry = (1 - rh) / 2;
-    cropState.rect = { x: rx, y: ry, w: rw, h: rh };
+    // WhatsApp-style: Start with 100% of the ENTIRE photo visible & uncropped.
+    // User drags the handles inward to crop manually — never auto-crop!
+    cropState.rect = { x: 0, y: 0, w: 1, h: 1 };
     cropState.pts = [
-      { x: rx, y: ry }, { x: rx + rw / 2, y: ry }, { x: rx + rw, y: ry },
-      { x: rx + rw, y: ry + rh }, { x: rx + rw / 2, y: ry + rh }, { x: rx, y: ry + rh }
+      { x: 0, y: 0 }, { x: 0.5, y: 0 }, { x: 1, y: 0 },
+      { x: 1, y: 1 }, { x: 0.5, y: 1 }, { x: 0, y: 1 }
     ];
   }
 
@@ -2047,6 +2044,24 @@
   if (el('inDate')) {
     el('inDate').value = getTodayDateStr();
   }
+
+  /* --- AUTO-UPPERCASE FOR ALL TEXT INPUTS (PRESERVES CURSOR POSITION) --- */
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== 'INPUT') return;
+    const type = (t.getAttribute('type') || 'text').toLowerCase();
+    if (type !== 'text' && type !== 'search') return;
+    const val = t.value;
+    const upper = val.toUpperCase();
+    if (val !== upper) {
+      const start = t.selectionStart;
+      const end = t.selectionEnd;
+      t.value = upper;
+      if (typeof start === 'number' && typeof end === 'number') {
+        try { t.setSelectionRange(start, end); } catch (err) {}
+      }
+    }
+  }, true);
 
   /* --- SNJ STUDIO LIVE BUSINESS PROFILE BRIDGE --- */
   window.addEventListener('message', (event) => {
