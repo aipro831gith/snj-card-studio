@@ -1023,17 +1023,17 @@
         const sat = maxC - minC;
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
-        // Protect warm Gold jewellery (high R & G, strong yellow/gold hue) & bright Silver highlights
-        const isWarmGold = r > 105 && g > 65 && (r - b) > 28;
-        const isDarkNeutral = sat < 62 && lum <= threshold;
-        const isDarkVelvetRed = !isWarmGold && r > g + 15 && g < 58 && b < 58 && lum <= threshold + 25;
-        // Strip thin white/light screenshot border strips within 2% of outer edges
-        const isOuterEdge = x < w * 0.02 || x > w * 0.98 || y < h * 0.02 || y > h * 0.98;
-        const isEdgeStrip = isOuterEdge && sat < 45 && lum > 165;
+        // Gold ALWAYS has high Green (g >= r * 0.50); Red Velvet has very low Green (g < r * 0.48)
+        const isWarmGold = r > 95 && g >= r * 0.50 && (r - b) > 22;
+        const isDarkNeutral = sat < 64 && lum <= threshold;
+        const isVelvetRed = !isWarmGold && r > g + 25 && g < r * 0.48 && b < r * 0.48 && lum <= threshold + 55;
+        // Strip thin screenshot/frame borders within 4% of outer edges
+        const isOuterEdge = x < w * 0.04 || x > w * 0.96 || y < h * 0.04 || y > h * 0.96;
+        const isEdgeStrip = isOuterEdge && !isWarmGold && (sat < 65 || lum > 140);
 
-        if (isDarkNeutral || isDarkVelvetRed || isEdgeStrip) {
+        if (isDarkNeutral || isVelvetRed || isEdgeStrip) {
           alphaBuf[p] = 0;
-        } else if (!isWarmGold && sat < 62 && lum < threshold + feather) {
+        } else if (!isWarmGold && sat < 64 && lum < threshold + feather) {
           const t = (lum - threshold) / feather;
           alphaBuf[p] = Math.min(data[idx + 3], Math.round(255 * t));
         } else {
