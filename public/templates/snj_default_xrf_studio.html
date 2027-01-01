@@ -1415,7 +1415,8 @@
     if (activePhotoImg && ((activePhotoImg.naturalWidth || activePhotoImg.width) > 0)) {
       const iw = activePhotoImg.naturalWidth || activePhotoImg.width;
       const ih = activePhotoImg.naturalHeight || activePhotoImg.height;
-      const sc = Math.max(pW / iw, pH / ih);
+      // Full-image fit (contain): NEVER auto-crop any uploaded or default jewellery photo
+      const sc = Math.min(pW / iw, pH / ih);
       const dw = iw * sc, dh = ih * sc;
       ctx.drawImage(activePhotoImg, pX + (pW - dw) / 2, pY + (pH - dh) / 2, dw, dh);
     }

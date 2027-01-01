@@ -15,7 +15,11 @@ STEP 2 — TRUE-COPY STANDALONE HTML/CANVAS (AFTER MY APPROVAL):
 Output a single standalone .html file that:
 1. Matches the approved visual preview identically in Chrome.
 2. Supports 600 DPI (2022x1275), 720 DPI (2426x1530), and 1200 DPI (4044x2550) PNG export tagged with W3C pHYs DPI metadata.
-3. Embeds this exact 15-line SNJ Studio Bridge listener so Business Profiles update live:
+3. QR Code Minimum Scannable Sizing Rule (CR80: 85.60 x 53.98 mm):
+   - Minimum printed size: 12 mm x 12 mm (recommended 13–15 mm x 13–15 mm).
+   - Minimum canvas size: 284x284 px at 600 DPI (use 290x290 px with 10 px white quiet zone), or 568x568 px at 1200 DPI.
+   - Always render on a solid #FFFFFF box with imageSmoothingEnabled = false so phone cameras scan instantly.
+4. Embeds this exact 15-line SNJ Studio Bridge listener so Business Profiles update live:
 
 <script>
 window.addEventListener('message', (event) => {

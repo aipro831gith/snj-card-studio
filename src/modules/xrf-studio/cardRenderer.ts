@@ -120,7 +120,8 @@ export async function renderXrfCardToCanvas(
   const photoSrc = card.photoDataUrl || './assets/default_jhumka_clean.jpg';
   const photoImg = await loadImage(photoSrc);
   if (photoImg) {
-    const scale = Math.max(photoW / photoImg.naturalWidth, photoH / photoImg.naturalHeight);
+    // Full-image fit (contain): NEVER auto-crop jewellery photo
+    const scale = Math.min(photoW / photoImg.naturalWidth, photoH / photoImg.naturalHeight);
     const dw = photoImg.naturalWidth * scale;
     const dh = photoImg.naturalHeight * scale;
     ctx.save();
