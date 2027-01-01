@@ -1026,10 +1026,10 @@
         // Gold ALWAYS has high Green (g >= r * 0.50); Red Velvet has very low Green (g < r * 0.48)
         const isWarmGold = r > 95 && g >= r * 0.50 && (r - b) > 22;
         const isDarkNeutral = sat < 64 && lum <= threshold;
-        const isVelvetRed = !isWarmGold && r > g + 25 && g < r * 0.48 && b < r * 0.48 && lum <= threshold + 55;
-        // Strip thin screenshot/frame borders within 4% of outer edges
-        const isOuterEdge = x < w * 0.04 || x > w * 0.96 || y < h * 0.04 || y > h * 0.96;
-        const isEdgeStrip = isOuterEdge && !isWarmGold && (sat < 65 || lum > 140);
+        const isVelvetRed = !isWarmGold && r > g + 22 && g < r * 0.48 && b < r * 0.48;
+        // Strip thin frame/screenshot borders within 3% of outer edges
+        const isOuterEdge = x < w * 0.03 || x > w * 0.97 || y < h * 0.03 || y > h * 0.97;
+        const isEdgeStrip = isOuterEdge && (sat < 65 || lum > 140 || x < w * 0.015);
 
         if (isDarkNeutral || isVelvetRed || isEdgeStrip) {
           alphaBuf[p] = 0;
