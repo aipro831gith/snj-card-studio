@@ -1428,10 +1428,10 @@
     drawCornerScroll(ctx, pX + 10, pY + pH - 10, 62, false, true, '#f2d492', 0.9);
     drawCornerScroll(ctx, pX + pW - 10, pY + pH - 10, 62, true, true, '#f2d492', 0.9);
 
-    /* --- 6. FULL-SIZE CRISP 1200 DPI OFFLINE QR CODE --- */
+    /* --- 6. FULL-SIZE CRISP 1200 DPI OFFLINE QR CODE (ENLARGED FOR FAST SCANNING) --- */
     const qrPayload = buildQrText(s);
     el('qrTextPreview').textContent = qrPayload;
-    const qrBoxX = 136, qrBoxY = 990, qrBoxSize = 232;
+    const qrBoxX = 124, qrBoxY = 948, qrBoxSize = 290;
     ctx.save();
     ctx.shadowColor = 'rgba(40, 20, 10, 0.22)';
     ctx.shadowBlur = 10;
@@ -1458,7 +1458,7 @@
         if (qrData.mod[r][c] === 1) tqCtx.fillRect(c, r, 1, 1);
       }
     }
-    const qrPad = 16;
+    const qrPad = 10;
     const qrDraw = qrBoxSize - qrPad * 2;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
